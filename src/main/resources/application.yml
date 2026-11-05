@@ -1,0 +1,91 @@
+spring:
+  application:
+    name: token-spend-guardian
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:h2:mem:guardian;DB_CLOSE_DELAY=-1;MODE=PostgreSQL}
+    username: ${SPRING_DATASOURCE_USERNAME:sa}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  info:
+    env:
+      enabled: true
+  metrics:
+    tags:
+      application: token-spend-guardian
+
+info:
+  app:
+    name: "@project.name@"
+    version: "@project.version@"
+    description: "@project.description@"
+
+guardian:
+  security:
+    ingest-api-key: ${GUARDIAN_INGEST_API_KEY:}
+  alerts:
+    webhook-url: ${GUARDIAN_WEBHOOK_URL:}
+    email-to: ${GUARDIAN_ALERT_EMAIL_TO:}
+    email-from: ${GUARDIAN_ALERT_EMAIL_FROM:}
+  rules:
+    huge-system-prompt:
+      enabled: true
+      max-system-prompt-tokens: 2000
+    near-duplicate:
+      enabled: true
+      window: 24h
+      max-hamming-distance: 3
+      min-occurrences: 2
+      scan-limit: 200
+    low-cache-reuse:
+      enabled: true
+      min-prompt-tokens: 1024
+      min-cache-ratio: 0.5
+  pricing:
+    default-model:
+      input-per-million: "1.00"
+      output-per-million: "3.00"
+      cached-input-per-million: "0.50"
+    models:
+      gpt-4o-mini:
+        input-per-million: "0.15"
+        output-per-million: "0.60"
+        cached-input-per-million: "0.075"
+      gpt-4o:
+        input-per-million: "2.50"
+        output-per-million: "10.00"
+        cached-input-per-million: "1.25"
+      claude-sonnet:
+        input-per-million: "3.00"
+        output-per-million: "15.00"
+        cached-input-per-million: "0.30"
+      claude-haiku:
+        input-per-million: "0.80"
+        output-per-million: "4.00"
+        cached-input-per-million: "0.08"
+  digest:
+    scheduler-enabled: true
+    zone: UTC
+    daily-cron: "0 15 0 * * *"
+    weekly-cron: "0 30 0 * * MON"

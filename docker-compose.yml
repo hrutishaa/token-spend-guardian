@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: guardian
+      POSTGRES_USER: guardian
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-guardian}
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U guardian -d guardian"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/guardian
+      SPRING_DATASOURCE_USERNAME: guardian
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-guardian}
+      GUARDIAN_INGEST_API_KEY: ${GUARDIAN_INGEST_API_KEY:-}
+      GUARDIAN_WEBHOOK_URL: ${GUARDIAN_WEBHOOK_URL:-}
+      GUARDIAN_ALERT_EMAIL_TO: ${GUARDIAN_ALERT_EMAIL_TO:-}
+      GUARDIAN_ALERT_EMAIL_FROM: ${GUARDIAN_ALERT_EMAIL_FROM:-token-spend-guardian@localhost}
+    depends_on:
+      db:
+        condition: service_healthy

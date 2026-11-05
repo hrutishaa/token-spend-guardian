@@ -1,0 +1,220 @@
+openapi: 3.0.3
+info:
+  title: Token spend guardian
+  version: 0.1.0
+  description: |
+    Ingest LLM usage events, estimate cost from a local model catalog, and raise waste alerts.
+    Prompt text is not part of this API. Send a hash and a 64-bit simhash instead.
+    No provider API keys are accepted or stored.
+paths:
+  /api/v1/usage:
+    post:
+      summary: Ingest one LLM call
+      parameters:
+        - in: header
+          name: X-Api-Key
+          required: false
+          schema:
+            type: string
+          description: Required only when GUARDIAN_INGEST_API_KEY is set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UsageEventRequest"
+      responses:
+        "201":
+          description: Stored
+        "200":
+          description: Replay of an existing project and requestId
+        "400":
+          description: Validation failed
+        "401":
+          description: Missing or invalid API key
+    get:
+      summary: List usage events
+      parameters:
+        - in: query
+          name: project
+          schema:
+            type: string
+        - in: query
+          name: model
+          schema:
+            type: string
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 0
+        - in: query
+          name: size
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: Page of usage events
+  /api/v1/usage/{id}:
+    get:
+      summary: Fetch one usage event
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Usage event
+        "404":
+          description: Not found
+  /api/v1/alerts:
+    get:
+      summary: List waste alerts
+      parameters:
+        - in: query
+          name: project
+          schema:
+            type: string
+        - in: query
+          name: rule
+          schema:
+            type: string
+            enum: [HUGE_SYSTEM_PROMPT, NEAR_DUPLICATE, LOW_CACHE_REUSE]
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [OPEN, ACKNOWLEDGED]
+      responses:
+        "200":
+          description: Page of alerts
+  /api/v1/alerts/{id}/acknowledge:
+    post:
+      summary: Acknowledge an alert
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Alert acknowledged
+        "404":
+          description: Not found
+  /api/v1/digests/daily:
+    get:
+      summary: Live daily summary
+      parameters:
+        - in: query
+          name: date
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Daily digest
+    post:
+      summary: Store the daily digest and notify
+      parameters:
+        - in: query
+          name: date
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Stored digest
+  /api/v1/digests/weekly:
+    get:
+      summary: Live weekly summary
+      parameters:
+        - in: query
+          name: weekOf
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Weekly digest
+    post:
+      summary: Store the weekly digest and notify
+      parameters:
+        - in: query
+          name: weekOf
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Stored digest
+  /api/v1/digests:
+    get:
+      summary: List stored digest snapshots
+      parameters:
+        - in: query
+          name: period
+          schema:
+            type: string
+            enum: [DAILY, WEEKLY]
+      responses:
+        "200":
+          description: Page of stored digests
+  /api/v1/notifications:
+    get:
+      summary: List webhook and email-stub deliveries
+      responses:
+        "200":
+          description: Newest notifications first
+components:
+  schemas:
+    UsageEventRequest:
+      type: object
+      required: [project, provider, model, promptTokens, completionTokens, occurredAt]
+      properties:
+        project:
+          type: string
+        provider:
+          type: string
+          description: Provider name such as openai or anthropic. Not an API key.
+        model:
+          type: string
+        promptTokens:
+          type: integer
+          minimum: 0
+        completionTokens:
+          type: integer
+          minimum: 0
+        cachedPromptTokens:
+          type: integer
+          minimum: 0
+        systemPromptTokens:
+          type: integer
+          minimum: 0
+        promptHash:
+          type: string
+          description: SHA-256 of the normalized prompt. Do not send the prompt.
+        promptSimhash:
+          type: string
+          description: 64-bit simhash hex of the normalized prompt.
+        occurredAt:
+          type: string
+          format: date-time
+        requestId:
+          type: string
+          description: Idempotency key scoped to the project.
