@@ -1,0 +1,11 @@
+spring:
+  main:
+    banner-mode: off
+
+guardian:
+  digest:
+    scheduler-enabled: false
+
+logging:
+  level:
+    root: warn
